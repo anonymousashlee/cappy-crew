@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Cappy Crew — Browser Prototype</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#151b2e; --panel2:#1c2440; --line:#2a3454;
+    --text:#eaf0ff; --muted:#8b96b8; --accent:#ffce4a; --accent2:#5ee1a0;
+    --danger:#ff6b8a; --blue:#4d8dff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--text); user-select:none}
+  canvas{position:fixed;inset:0;display:block;touch-action:none}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+  #pills{position:absolute;top:14px;left:14px;display:flex;flex-direction:column;gap:8px}
+  .pill{display:flex;align-items:center;gap:8px;background:rgba(14,19,36,.86);
+    border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;font-size:15px;
+    backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.35);min-width:132px}
+  .pill .ico{font-size:15px}
+  .pill small{color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+  .pill b{margin-left:auto;font-variant-numeric:tabular-nums}
+  .pill.carry b{color:var(--accent)}
+  .pill.mult b{color:var(--accent2)}
+
+  #menu{position:absolute;top:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}
+  .mbtn{background:rgba(14,19,36,.9);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer;
+    letter-spacing:.03em;transition:.12s;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .mbtn:hover{background:var(--panel2);border-color:#3d4a75;transform:translateY(-1px)}
+  .mbtn:active{transform:translateY(0)}
+  .mbtn.primary{background:linear-gradient(180deg,#ffd968,#f0b429);color:#2a1e00;border-color:#ffdf8a}
+  .mbtn.primary:hover{background:linear-gradient(180deg,#ffe48c,#f6c03e)}
+
+  #strip{position:absolute;left:0;right:0;bottom:0;pointer-events:auto;
+    background:linear-gradient(180deg,rgba(11,16,32,0),rgba(11,16,32,.92) 45%);
+    padding:22px 14px 12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+  #strip::-webkit-scrollbar{height:6px}
+  #strip::-webkit-scrollbar-thumb{background:#2f3a60;border-radius:3px}
+  .chip{flex:0 0 auto;display:flex;align-items:center;gap:7px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+  .chip .dot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 7px currentColor}
+  .chip .lv{font-size:10px;font-weight:800;background:#0d1224;border:1px solid var(--line);
+    border-radius:5px;padding:1px 5px;color:#aeb9db}
+  #stripEmpty{color:var(--muted);font-size:13px;font-weight:600;padding:8px 4px}
+
+  #hint{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);
+    background:rgba(14,19,36,.94);border:1px solid var(--accent);color:var(--accent);
+    padding:9px 18px;border-radius:999px;font-weight:800;font-size:14px;
+    box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:.18s;white-space:nowrap}
+  #hint.on{opacity:1}
+
+  /* ---------- toasts / floats ---------- */
+  #toasts{position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    display:flex;flex-direction:column;gap:7px;align-items:center}
+  .toast{background:var(--panel);border:1px solid var(--line);border-left-width:4px;
+    border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;
+    box-shadow:0 8px 24px rgba(0,0,0,.4);animation:tin .25s ease;max-width:82vw;text-align:center}
+  .toast.success{border-left-color:var(--accent2)} .toast.error{border-left-color:var(--danger)}
+  .toast.info{border-left-color:var(--blue)} .toast.coin{border-left-color:var(--accent)}
+  @keyframes tin{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+  .toast.out{opacity:0;transform:translateY(-8px);transition:.3s}
+
+  /* ---------- modal ---------- */
+  #overlay{position:fixed;inset:0;background:rgba(5,8,18,.72);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+  #overlay.on{display:flex}
+  #panel{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  #panel header{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;
+    padding:16px 18px;border-bottom:1px solid var(--line);z-index:2}
+  #panel h2{margin:0;font-size:17px;letter-spacing:.02em}
+  #panel .x{margin-left:auto;background:none;border:1px solid var(--line);color:var(--muted);
+    width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px;font-weight:700}
+  #panel .x:hover{color:var(--text);border-color:#3d4a75}
+  #panel .body{padding:16px 18px 20px}
+  .row{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:12px 14px;margin-bottom:10px}
+  .row .info{flex:1;min-width:0}
+  .row .t{font-weight:800;font-size:14px}
+  .row .d{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.4}
+  .row .price{font-weight:800;font-size:13px;color:var(--accent);white-space:nowrap}
+  .act{background:var(--accent);color:#2a1e00;border:none;border-radius:9px;
+    padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;transition:.12s}
+  .act:hover{filter:brightness(1.08)} .act:disabled{background:#2b3352;color:#69739a;cursor:not-allowed}
+  .act.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .act.ghost:hover{border-color:#3d4a75;background:var(--panel2)}
+  .act.green{background:var(--accent2);color:#04231a}
+  .act.blue{background:var(--blue);color:#04162e}
+  .codeIn{flex:1;background:#0d1224;border:1px solid var(--line);border-radius:9px;
+    padding:11px 13px;color:var(--text);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;outline:none}
+  .codeIn:focus{border-color:var(--accent)}
+  .sect{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+    font-weight:800;margin:18px 0 9px}
+  .sect:first-child{margin-top:0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+  .mcard{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px;text-align:center}
+  .mcard .sw{height:44px;border-radius:8px;margin-bottom:8px;position:relative;overflow:hidden}
+  .mcard .nm{font-weight:800;font-size:13px}
+  .mcard .sub{color:var(--muted);font-size:11px;margin-top:3px}
+  .mcard .act{width:100%;margin-top:9px}
+  .mergeRow{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:11px 13px;margin-bottom:9px}
+  .mergeRow .badge{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:14px}
+  .mergeRow .nm{font-weight:800;font-size:14px}
+  .mergeRow .sub{color:var(--muted);font-size:11.5px;margin-top:2px}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:26px 10px;line-height:1.6}
+  .note{background:#0d1224;border:1px dashed var(--line);border-radius:10px;padding:11px 13px;
+    color:var(--muted);font-size:12px;line-height:1.55;margin-top:12px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px;text-align:center}
+  .kpi .v{font-weight:900;font-size:17px;font-variant-numeric:tabular-nums}
+  .kpi .k{color:var(--muted);font-size:10px;letter-spacing:.07em;text-transform:uppercase;margin-top:3px;font-weight:700}
+
+  /* ---------- hatch ---------- */
+  #hatch{position:fixed;inset:0;background:rgba(5,8,18,.8);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;z-index:30;flex-direction:column;gap:22px}
+  #hatch.on{display:flex}
+  #egg{width:132px;height:168px;border-radius:50% 50% 46% 46%/60% 60% 40% 40%;
+    background:radial-gradient(circle at 34% 30%,#fff6dc,#ffd77a 46%,#e8a72c 78%,#b97c11);
+    box-shadow:0 0 60px rgba(255,206,74,.5),inset -12px -16px 30px rgba(0,0,0,.25);
+    position:relative;animation:shake .42s ease-in-out infinite}
+  #egg:after{content:"";position:absolute;inset:0;border-radius:inherit;
+    background:repeating-linear-gradient(115deg,transparent 0 22px,rgba(255,255,255,.28) 22px 34px);
+    mix-blend-mode:overlay}
+  #egg.pop{animation:pop .38s ease forwards}
+  @keyframes shake{0%,100%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(7deg) translateY(-9px)}}
+  @keyframes pop{to{transform:scale(1.9);opacity:0;filter:blur(6px)}}
+  #hatchLabel{font-weight:900;font-size:19px;letter-spacing:.04em;color:var(--muted)}
+  #reveal{display:none;flex-direction:column;align-items:center;gap:12px;animation:rin .4s ease}
+  @keyframes rin{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+  #reveal .card{width:210px;border-radius:18px;padding:22px 16px;text-align:center;
+    border:2px solid;box-shadow:0 0 50px rgba(0,0,0,.5)}
+  #reveal .glyph{font-size:52px;line-height:1}
+  #reveal .nm{font-weight:900;font-size:22px;margin-top:8px}
+  #reveal .rar{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:5px}
+  #reveal .val{font-size:12px;margin-top:10px;opacity:.9;font-weight:700}
+  #reveal .skip{color:var(--muted);font-size:12px;font-weight:700}
+
+  @media(max-width:640px){
+    .pill{min-width:112px;font-size:13px;padding:6px 11px}
+    .mbtn{padding:8px 11px;font-size:12px}
+    #pills{gap:6px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="pills">
+    <div class="pill"><span class="ico">🪙</span><small>Coins</small><b id="pCoins">0</b></div>
+    <div class="pill carry"><span class="ico">🎒</span><small>Carry</small><b id="pCarry">0</b></div>
+    <div class="pill mult"><span class="ico">✨</span><small>Multiplier</small><b id="pMult">x1.0</b></div>
+    <div class="pill"><span class="ico">🔁</span><small>Rebirths</small><b id="pReb">0</b></div>
+    <div class="pill"><span class="ico">🥚</span><small>Next egg</small><b id="pEgg">100</b></div>
+  </div>
+
+  <div id="menu">
+    <button class="mbtn" data-open="merge">Merge</button>
+    <button class="mbtn" data-open="rebirth">Rebirth</button>
+    <button class="mbtn" data-open="codes">Codes</button>
+    <button class="mbtn primary" data-open="shop">Shop</button>
+    <button class="mbtn primary" id="buyEgg">🥚 Buy Egg</button>
+  </div>
+
+  <div id="hint">Press <b>E</b> at the pedestal to buy an egg</div>
+  <div id="toasts"></div>
+  <div id="strip"></div>
+</div>
+
+<div id="overlay"><div id="panel">
+  <header><h2 id="pTitle">Shop</h2><button class="x" id="pClose">✕</button></header>
+  <div class="body" id="pBody"></div>
+</div></div>
+
+<div id="hatch">
+  <div id="hatchLabel">Hatching…</div>
+  <div id="egg"></div>
+  <div id="reveal">
+    <div class="card" id="rvCard">
+      <div class="glyph" id="rvGlyph">🐹</div>
+      <div class="nm" id="rvName">Capy</div>
+      <div class="rar" id="rvRar">Common</div>
+      <div class="val" id="rvVal">1 coin / drop</div>
+    </div>
+    <div class="skip">tap to continue</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================================
+   Cappy Crew — browser prototype
+   Port of the Roblox Luau game: units drop coins -> sell ring banks them ->
+   buy eggs -> hatch 6 rarities -> merge 3 identical -> rebirth.
+   ========================================================================= */
+
+/* ----------------------------- balance config ---------------------------- */
+const CFG = {
+  StartingCoins: 250,
+  MaxUnits: 100,
+  MaxLevel: 20,
+  MergeCount: 3,
+  SellRadius: 10,        // studs
+  BankPerVisit: 200,
+  OrbLifetime: 90,
+  MaxOrbs: 40,
+  DropInterval: 1.2,
+  UnitRadius: 2.2,
+  EggBaseCost: 100,
+  EggGrowth: 1.18,
+  EggMaxCost: 10000000,
+  EggHatchDelay: 1.1,
+  LuckMult: 3,
+  RebirthBaseCost: 25000,
+  RebirthGrowth: 4,
+  RebirthCoinMult: 0.5,
+  IslandDiameter: 134,
+  PlotCount: 6,
+  PlotRadius: 30,
+  PadSize: 14,
+  SpawnX: 0, SpawnZ: 46,
+  PedX: 0, PedZ: -20,
+};
+
+const RARITIES = [
+  { name:"Common",    color:"#b4b4b4", value:1,    odds:55 },
+  { name:"Uncommon",  color:"#50c85a", value:3,    odds:27 },
+  { name:"Rare",      color:"#4682ff", value:12,   odds:12 },
+  { name:"Epic",      color:"#aa50f0", value:60,   odds:4.5 },
+  { name:"Legendary", color:"#ffaa28", value:400,  odds:1.4 },
+  { name:"Secret",    color:"#ff3c78", value:3000, odds:0.1 },
+];
+
+const SKINS = {
+  none:    { body:"#ca9c74", snout:"#e8cdac", ear:"#8a6240", neon:false },
+  cyber:   { body:"#141e28", snout:"#00ffc8", ear:"#00c8ff", neon:true  },
+  galaxy:  { body:"#231446", snout:"#7850ff", ear:"#503cb4", neon:false },
+  lava:    { body:"#28140f", snout:"#ff781e", ear:"#b4320a", neon:false },
+  diamond: { body:"#c8ebff", snout:"#f0faff", ear:"#a0d2f0", neon:false },
+  shadow:  { body:"#0f0f14", snout:"#23232d", ear:"#191923", neon:false },
+};
+
+const CODES = {
+  cappy:  { coins:500, eggRarity:3 },
+  orange: { coins:500, eggRarity:3 },
+  secret: { coins:500, eggRarity:3 },
+  crew:   { coins:500, eggRarity:3 },
+};
+
+const PRODUCTS = [
+  { key:"CoinPack",    name:"Coin Pack",    desc:"+10,000 coins instantly.",            price:"49 R$", kind:"coins",  grants:10000 },
+  { key:"LuckBoost",   name:"Luck Boost",   desc:"×3 Rare+ hatch odds for 10 minutes.", price:"29 R$", kind:"luck",   grants:600 },
+  { key:"RebirthSkip", name:"Rebirth Skip", desc:"Your next rebirth costs nothing.",    price:"79 R$", kind:"skip",   grants:0 },
+  { key:"CyberCapy",   name:"Cyber Capy",   desc:"Neon circuit-board skin.",            price:"49 R$", kind:"skin",   skin:"cyber" },
+  { key:"GalaxyCapy",  name:"Galaxy Capy",  desc:"Deep-space starfield skin.",          price:"49 R$", kind:"skin",   skin:"galaxy" },
+  { key:"LavaCapy",    name:"Lava Capy",    desc:"Molten obsidian skin.",               price:"49 R$", kind:"skin",   skin:"lava" },
+  { key:"DiamondCapy", name:"Diamond Capy", desc:"Fully iced-out skin.",                price:"49 R$", kind:"skin",   skin:"diamond" },
+  { key:"ShadowCapy",  name:"Shadow Capy",  desc:"Pure void skin.",                     price:"49 R$", kind:"skin",   skin:"shadow" },
+];
+
+const PASSES = [
+  { key:"DoubleCash",  name:"Double Cash",  desc:"All cash earnings ×2, forever.", price:"199 R$" },
+  { key:"AutoCollect", name:"Auto Collect", desc:"Drops bank instantly — no running to the ring.", price:"299 R$" },
+];
+
+const SCALE = 8;                 // px per stud
+const RING_R = CFG.SellRadius * SCALE;
+const ISLAND_R = (CFG.IslandDiameter / 2) * SCALE;
+
+/* --------------------------------- state --------------------------------- */
+function freshState(){
+  return {
+    coins: CFG.StartingCoins, carry: 0, rebirths: 0, eggsBought: 0,
+    units: [], owns: {}, codes: {}, luckUntil: 0,
+    skipRebirth: false, equippedSkin: "none",
+  };
+}
+let state = freshState();
+let nextUnitId = 1;
+
+const SAVE_KEY = "cappycrew_save_v1";
+function save(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify({ s:state, id:nextUnitId })); }catch(e){}
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return;
+    const o = JSON.parse(raw);
+    if(o && o.s){
+      state = Object.assign(freshState(), o.s);
+      state.units = Array.isArray(o.s.units) ? o.s.units.filter(u=>u && u.rarity>=1) : [];
+      state.owns = o.s.owns || {}; state.codes = o.s.codes || {};
+      nextUnitId = (o.id|0) || (state.units.length+1);
+      state.coins = Math.max(0, Math.floor(state.coins||0));
+      state.carry = Math.max(0, Math.floor(state.carry||0));
+    }
+  }catch(e){ console.warn("save load failed", e); }
+}
+function wipe(){ localStorage.removeItem(SAVE_KEY); state = freshState(); nextUnitId = 1; }
+
+/* -------------------------------- helpers -------------------------------- */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+const dist = (ax,az,bx,bz) => Math.hypot(ax-bx, az-bz);
+
+function fmt(n){
+  n = Math.floor(n);
+  if(n < 1000) return String(n);
+  const u = ["K","M","B","T","Qa","Qi"];
+  let x = n, i = -1;
+  while(x >= 1000 && i < u.length-1){ x /= 1000; i++; }
+  let s = x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2);
+  s = s.replace(/\.?0+$/,"");
+  return s + u[i];
+}
+
+function eggCost(){ return Math.min(Math.floor(CFG.EggBaseCost * Math.pow(CFG.EggGrowth, state.eggsBought)), CFG.EggMaxCost); }
+function rebirthCost(){ return Math.floor(CFG.RebirthBaseCost * Math.pow(CFG.RebirthGrowth, state.rebirths)); }
+function totalMult(){
+  let m = 1 + state.rebirths * CFG.RebirthCoinMult;
+  if(state.owns.DoubleCash) m *= 2;
+  return m;
+}
+function luckActive(){ return Date.now() < state.luckUntil; }
+function unitValue(u){ return RARITIES[u.rarity-1].value * Math.pow(2, u.level-1); }
+
+function rollRarity(){
+  let weights = RARITIES.map(r=>r.odds);
+  if(luckActive()) weights = weights.map((w,i)=> i>=2 ? w*CFG.LuckMult : w);
+  const total = weights.reduce((a,b)=>a+b,0);
+  let r = Math.random()*total;
+  for(let i=0;i<weights.length;i++){ r -= weights[i]; if(r<=0) return i+1; }
+  return 1;
+}
+
+/* -------------------------------- toasts --------------------------------- */
+function toast(msg, kind="info"){
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = msg;
+  $("toasts").appendChild(el);
+  setTimeout(()=>{ el.classList.add("out"); setTimeout(()=>el.remove(), 320); }, 2400);
+  while($("toasts").children.length > 5) $("toasts").firstChild.remove();
+}
+
+/* ------------------------------ world layout ----------------------------- */
+const plots = [];
+for(let i=0;i<CFG.PlotCount;i++){
+  const a = (i/CFG.PlotCount) * Math.PI*2 - Math.PI/2;
+  plots.push({ x: Math.cos(a)*CFG.PlotRadius*SCALE, z: Math.sin(a)*CFG.PlotRadius*SCALE, a });
+}
+const unitsPerPlot = Math.ceil(CFG.MaxUnits / CFG.PlotCount);
+
+function unitScreenPos(index){
+  const pi = Math.min(Math.floor(index/unitsPerPlot), plots.length-1);
+  const local = index % unitsPerPlot;
+  const side = Math.ceil(Math.sqrt(unitsPerPlot));
+  const col = local % side, row = Math.floor(local / side);
+  const pad = CFG.PadSize * SCALE;
+  const cell = pad / side;
+  const p = plots[pi];
+  const ox = (col - (side-1)/2) * cell;
+  const oz = (row - (side-1)/2) * cell;
+  // rotate local grid with the plot so units stay on the pad
+  const ca = Math.cos(p.a + Math.PI/2), sa = Math.sin(p.a + Math.PI/2);
+  return { x: p.x + ox*ca - oz*sa, z: p.z + ox*sa + oz*ca };
+}
+
+/* ------------------------------- entities -------------------------------- */
+const player = { x: CFG.SpawnX*SCALE, z: CFG.SpawnZ*SCALE, r: 13, dir: 0, moving:false };
+let moveTarget = null;          // click-to-move
+const keys = {};
+const orbs = [];                // {x,z,val,rarity,ttl,base,bob}
+const floats = [];              // {x,z,txt,color,t}
+let dropTimer = 0;
+let bankedThisVisit = 0, wasInRing = false;
+let hudTimer = 0;
+
+/* ------------------------------ gameplay ops ----------------------------- */
+function addUnit(rarity, level=1){
+  if(state.units.length >= CFG.MaxUnits){ toast("Plot is full (100 units)!","error"); return null; }
+  const u = { id: nextUnitId++, rarity, level, skin: state.equippedSkin };
+  state.units.push(u);
+  return u;
+}
+
+function buyEgg(){
+  const cost = eggCost();
+  if(state.units.length >= CFG.MaxUnits){ toast("Plot is full — merge some units first!","error"); return; }
+  if(state.coins < cost){ toast("Not enough coins ("+fmt(cost)+" needed)","error"); return; }
+  state.coins -= cost;
+  state.eggsBought++;
+  save(); refreshHUD(); renderStrip();
+  hatchSequence(rollRarity());
+}
+
+function hatchSequence(rarity){
+  const egg = $("egg"), reveal = $("reveal");
+  clearTimeout(hatchAuto);
+  $("hatch").classList.add("on");
+  $("hatchLabel").textContent = "Hatching…";
+  egg.style.display = ""; egg.classList.remove("pop");
+  reveal.style.display = "none";
+  const r = RARITIES[rarity-1];
+  setTimeout(()=>{
+    egg.classList.add("pop");
+    setTimeout(()=>{
+      egg.style.display = "none";
+      $("hatchLabel").textContent = "You hatched a…";
+      $("rvCard").style.borderColor = r.color;
+      $("rvCard").style.background = "linear-gradient(180deg,"+r.color+"33,"+r.color+"12)";
+      $("rvCard").style.boxShadow = "0 0 55px "+r.color+"66";
+      $("rvGlyph").textContent = ["🐹","🐿️","🦫","🦦","🦊","👽"][rarity-1];
+      $("rvName").textContent = "Capy " + r.name;
+      $("rvRar").textContent = r.name + " · Tier " + rarity;
+      $("rvRar").style.color = r.color;
+      $("rvVal").textContent = fmt(r.value * totalMult()) + " coins / drop at Lv1";
+      reveal.style.display = "flex";
+      const u = addUnit(rarity);
+      save(); refreshHUD(); renderStrip();
+      if(u) toast("Hatched " + r.name + "!", rarity>=5 ? "success" : "coin");
+      clearTimeout(hatchAuto);
+      hatchAuto = setTimeout(closeHatch, 2600);   // auto-dismiss so play never stalls
+    }, 320);
+  }, CFG.EggHatchDelay*1000);
+}
+let hatchAuto = 0;
+function closeHatch(){ clearTimeout(hatchAuto); $("hatch").classList.remove("on"); }
+$("hatch").addEventListener("click", closeHatch);
+
+function mergeGroups(){
+  const map = new Map();
+  for(const u of state.units){
+    const k = u.rarity + ":" + u.level;
+    if(!map.has(k)) map.set(k, []);
+    map.get(k).push(u);
+  }
+  const out = [];
+  for(const [k, list] of map){
+    const [r,l] = k.split(":").map(Number);
+    out.push({ rarity:r, level:l, list, count:list.length, can: l < CFG.MaxLevel && list.length >= CFG.MergeCount });
+  }
+  out.sort((a,b)=> (b.rarity-a.rarity) || (b.level-a.level));
+  return out;
+}
+
+function doMerge(rarity, level){
+  const g = mergeGroups().find(g=>g.rarity===rarity && g.level===level);
+  if(!g || !g.can) return;
+  const keep = g.list.slice(0, CFG.MergeCount);
+  for(const u of keep){
+    const i = state.units.indexOf(u);
+    if(i>=0) state.units.splice(i,1);
+  }
+  addUnit(rarity, level+1);
+  save(); refreshHUD(); renderStrip();
+  if(openWhat==="merge") renderMerge();
+  toast("Merged 3 → Lv"+(level+1)+" "+RARITIES[rarity-1].name+"!","success");
+}
+
+function tryRebirth(){
+  if(state.skipRebirth){ /* free */ }
+  else if(state.coins < rebirthCost()){
+    toast("Need "+fmt(rebirthCost())+" coins to rebirth","error"); return;
+  }
+  const wasSkip = state.skipRebirth;
+  state.rebirths++;
+  state.coins = CFG.StartingCoins;
+  state.units = [];
+  state.eggsBought = 0;
+  state.carry = 0;
+  state.skipRebirth = false;
+  orbs.length = 0;
+  if(wasSkip) toast("Rebirth Skip consumed — rebirth was free!","success");
+  save(); refreshHUD(); renderStrip();
+  if(openWhat==="rebirth") renderRebirth();
+  toast("Rebirth #"+state.rebirths+"! +"+CFG.RebirthCoinMult+"× permanent","success");
+}
+
+function redeemCode(raw){
+  const code = (raw||"").trim().toLowerCase();
+  if(!code) return;
+  if(!CODES[code]){ toast("Invalid code: "+code.toUpperCase(),"error"); return; }
+  if(state.codes[code]){ toast("Code already used","error"); return; }
+  state.codes[code] = true;
+  state.coins += CODES[code].coins;
+  const u = addUnit(CODES[code].eggRarity);
+  save(); refreshHUD(); renderStrip();
+  toast("Redeemed "+code.toUpperCase()+" — +500 coins"+(u?" + free "+RARITIES[u.rarity-1].name+" egg!":""),"success");
+  if(openWhat==="codes") renderCodes();
+}
+
+/* ------------------------------ HUD / panels ----------------------------- */
+function refreshHUD(){
+  $("pCoins").textContent = fmt(state.coins);
+  $("pCarry").textContent = fmt(state.carry);
+  $("pMult").textContent = "x" + (1 + state.rebirths*CFG.RebirthCoinMult).toFixed(1)
+    + (state.owns.DoubleCash ? " ×2" : "");
+  $("pReb").textContent = fmt(state.rebirths);
+  $("pEgg").textContent = fmt(eggCost());
+  const luck = luckActive();
+  let hint = "";
+  if(luck) hint = "🍀 Luck active";
+  $("pEgg").style.color = luck ? "#5ee1a0" : "";
+}
+
+function renderStrip(){
+  const s = $("strip");
+  if(!state.units.length){ s.innerHTML = '<div id="stripEmpty">No capys yet — buy your first egg!</div>'; return; }
+  const html = state.units.map(u=>{
+    const r = RARITIES[u.rarity-1];
+    const skin = SKINS[u.skin] || SKINS.none;
+    return '<div class="chip"><span class="dot" style="background:'+r.color+';color:'+r.color+'"></span>'
+      + '<span style="color:'+r.color+'">'+r.name+'</span>'
+      + '<span class="lv">Lv'+u.level+'</span>'
+      + (u.skin && u.skin!=="none" ? '<span style="opacity:.75">· '+u.skin+'</span>' : '')
+      + '<span style="color:var(--muted);font-weight:700">'+fmt(unitValue(u)*totalMult())+'</span></div>';
+  }).join("");
+  s.innerHTML = html;
+}
+
+let openWhat = null;
+function openModal(kind){
+  openWhat = kind;
+  $("overlay").classList.add("on");
+  ({shop:renderShop, codes:renderCodes, rebirth:renderRebirth, merge:renderMerge})[kind]();
+}
+function closeModal(){ openWhat = null; $("overlay").classList.remove("on"); }
+$("pClose").addEventListener("click", closeModal);
+$("overlay").addEventListener("click", e=>{ if(e.target.id==="overlay") closeModal(); });
+document.querySelectorAll("[data-open]").forEach(b=> b.addEventListener("click", ()=>openModal(b.dataset.open)));
+$("buyEgg").addEventListener("click", buyEgg);
+
+function renderShop(){
+  $("pTitle").textContent = "Shop";
+  const skinKeys = Object.keys(SKINS).filter(k=>k!=="none");
+  $("pBody").innerHTML =
+    '<div class="sect">Demo unlocks <span style="text-transform:none;letter-spacing:0;font-weight:600">— free here, Robux in the real game</span></div>'
+    + PASSES.map(p=>{
+        const on = !!state.owns[p.key];
+        return '<div class="row"><div class="info"><div class="t">'+p.name+'</div><div class="d">'+p.desc+'</div></div>'
+          + '<span class="price">'+p.price+'</span>'
+          + '<button class="act '+(on?"green":"")+'" data-pass="'+p.key+'">'+(on?"ON":"Enable")+'</button></div>';
+      }).join("")
+    + '<div class="sect">Products</div>'
+    + PRODUCTS.filter(p=>p.kind!=="skin").map(p=>{
+        let status = "";
+        if(p.kind==="skip" && state.skipRebirth) status = "ready";
+        if(p.kind==="luck" && luckActive()) status = Math.ceil((state.luckUntil-Date.now())/1000)+"s";
+        return '<div class="row"><div class="info"><div class="t">'+p.name+(status?' <span style="color:var(--accent2);font-size:11px">· '+status+'</span>':'')+'</div><div class="d">'+p.desc+'</div></div>'
+          + '<span class="price">'+p.price+'</span>'
+          + '<button class="act blue" data-prod="'+p.key+'">Get</button></div>';
+      }).join("")
+    + '<div class="sect">Skins</div><div class="grid">'
+    + skinKeys.map(k=>{
+        const s = SKINS[k], owned = !!state.owns[k], eq = state.equippedSkin===k;
+        const prod = PRODUCTS.find(p=>p.skin===k);
+        return '<div class="mcard"><div class="sw" style="background:linear-gradient(160deg,'+s.body+','+s.snout+')'
+          + (s.neon?';box-shadow:inset 0 0 18px '+s.snout:'')+'"></div>'
+          + '<div class="nm" style="text-transform:capitalize">'+k+'</div>'
+          + '<div class="sub">'+(prod?prod.price:"")+'</div>'
+          + '<button class="act '+(eq?"green":owned?"":"blue")+'" data-skin="'+k+'">'
+          + (eq?"Equipped":owned?"Equip":"Buy")+'</button></div>';
+      }).join("")
+    + '</div>'
+    + '<div class="sect">Account</div>'
+    + '<div class="row"><div class="info"><div class="t">Reset save</div><div class="d">Wipes coins, units, rebirths and codes on this device.</div></div>'
+    + '<button class="act ghost" id="wipeBtn">Reset</button></div>'
+    + '<div class="note">This browser build mirrors the Roblox game\'s balance exactly. '
+    + 'Monetization is faked locally — in the real place these buttons call '
+    + '<b>MarketplaceService</b> and are gated by <b>ProcessReceipt</b> / pass ownership.</div>';
+
+  $("pBody").querySelectorAll("[data-pass]").forEach(b=> b.onclick = ()=>{
+    const k = b.dataset.pass;
+    state.owns[k] = !state.owns[k];
+    toast((state.owns[k]?"Enabled ":"Disabled ")+k, state.owns[k]?"success":"info");
+    save(); refreshHUD(); renderStrip(); renderShop();
+  });
+  $("pBody").querySelectorAll("[data-prod]").forEach(b=> b.onclick = ()=>{
+    const p = PRODUCTS.find(x=>x.key===b.dataset.prod);
+    if(p.kind==="coins"){ state.coins += p.grants; toast("+"+fmt(p.grants)+" coins","coin"); }
+    if(p.kind==="luck"){ state.luckUntil = Date.now() + p.grants*1000; toast("Luck Boost: ×3 Rare+ for 10 min","success"); }
+    if(p.kind==="skip"){ state.skipRebirth = true; toast("Next rebirth is free","success"); }
+    save(); refreshHUD(); renderShop();
+  });
+  $("pBody").querySelectorAll("[data-skin]").forEach(b=> b.onclick = ()=>{
+    const k = b.dataset.skin;
+    if(!state.owns[k]){
+      state.owns[k] = true;
+      toast("Unlocked "+k+" skin","success");
+    }
+    state.equippedSkin = state.equippedSkin===k ? "none" : k;
+    for(const u of state.units) u.skin = state.equippedSkin;
+    save(); renderStrip(); renderShop();
+  });
+  $("wipeBtn").onclick = ()=>{ wipe(); refreshHUD(); renderStrip(); closeModal(); toast("Save reset","info"); };
+}
+
+function renderCodes(){
+  $("pTitle").textContent = "Promo Codes";
+  $("pBody").innerHTML =
+    '<div class="row"><input class="codeIn" id="codeInput" placeholder="ENTER CODE" maxlength="16">'
+    + '<button class="act" id="codeGo">Redeem</button></div>'
+    + '<div class="sect">Available codes</div>'
+    + Object.keys(CODES).map(c=>{
+        const used = !!state.codes[c];
+        return '<div class="row"><div class="info"><div class="t">'+c.toUpperCase()+'</div>'
+          + '<div class="d">+"'+CODES[c].coins+'" coins and a free '+RARITIES[CODES[c].eggRarity-1].name+' egg</div></div>'
+          + '<button class="act '+(used?"":"green")+'" data-code="'+c+'" '+(used?"disabled":"")+'>'
+          + (used?"Used":"Redeem")+'</button></div>';
+      }).join("")
+    + '<div class="note">Single-use per player — same rule as the Luau build, stored in '
+    + '<b>data.codes</b> and persisted.</div>';
+  const go = ()=> redeemCode($("codeInput").value);
+  $("codeGo").onclick = go;
+  $("codeInput").addEventListener("keydown", e=>{ if(e.key==="Enter") go(); });
+  $("pBody").querySelectorAll("[data-code]").forEach(b=> b.onclick = ()=> redeemCode(b.dataset.code));
+}
+
+function renderRebirth(){
+  $("pTitle").textContent = "Rebirth";
+  const cost = rebirthCost();
+  const free = state.skipRebirth;
+  const can = free || state.coins >= cost;
+  $("pBody").innerHTML =
+    '<div class="kpis">'
+    + '<div class="kpi"><div class="v">'+state.rebirths+'</div><div class="k">Rebirths</div></div>'
+    + '<div class="kpi"><div class="v" style="color:var(--accent2)">x'+(1+state.rebirths*CFG.RebirthCoinMult).toFixed(1)+'</div><div class="k">Multiplier</div></div>'
+    + '<div class="kpi"><div class="v">'+fmt(state.units.length)+'</div><div class="k">Units</div></div>'
+    + '</div>'
+    + '<div class="row"><div class="info"><div class="t">Cost</div>'
+    + '<div class="d">'+(free ? '<span style="color:var(--accent2)">Free — Rebirth Skip ready</span>'
+        : fmt(cost)+' coins (×'+CFG.RebirthGrowth+' each rebirth)')+'</div></div>'
+    + '<button class="act '+(can?"":"")+'" id="rebBtn" '+(can?"":"disabled")+'>'+(can?"Rebirth":"Need "+fmt(cost))+'</button></div>'
+    + '<div class="sect">What you keep / lose</div>'
+    + '<div class="note" style="margin-top:0">'
+    + '<b>Keeps:</b> rebirths, skins, passes, promo codes, luck boost.<br>'
+    + '<b>Resets:</b> coins → '+CFG.StartingCoins+', all units, egg counter, carry.<br>'
+    + '<b>Gain:</b> permanent <b>+'+CFG.RebirthCoinMult+'×</b> to every coin you earn, forever.</div>';
+  if(can) $("rebBtn").onclick = ()=>{ tryRebirth(); };
+}
+
+function renderMerge(){
+  $("pTitle").textContent = "Merge Units";
+  const groups = mergeGroups().filter(g=>g.count>0);
+  if(!groups.length){
+    $("pBody").innerHTML = '<div class="empty">No units yet.<br>Buy an egg to get started!</div>';
+    return;
+  }
+  $("pBody").innerHTML =
+    '<div class="note" style="margin-top:0;margin-bottom:14px">Merge <b>'+CFG.MergeCount+' identical units</b> '
+    + '(same rarity <i>and</i> level) into one unit of level +1. Max level '+CFG.MaxLevel+'.</div>'
+    + groups.map(g=>{
+        const r = RARITIES[g.rarity-1];
+        return '<div class="mergeRow"><div class="badge" style="background:'+r.color+'22;color:'+r.color
+          + ';border:1px solid '+r.color+'">'+g.level+'</div>'
+          + '<div style="flex:1"><div class="nm" style="color:'+r.color+'">'+r.name+' · Lv'+g.level+'</div>'
+          + '<div class="sub">'+g.count+' owned · drop '+fmt(unitValue({rarity:g.rarity,level:g.level})*totalMult())
+          + ' → '+fmt(unitValue({rarity:g.rarity,level:g.level+1})*totalMult())+' after merge</div></div>'
+          + '<button class="act '+(g.can?"green":"")+'" data-merge="'+g.rarity+':'+g.level+'" '
+          + (g.can?"":"disabled")+'>'
+          + (g.level>=CFG.MaxLevel ? "MAX" : g.can ? "Merge ×"+CFG.MergeCount : "Need "+CFG.MergeCount)
+          + '</button></div>';
+      }).join("");
+  $("pBody").querySelectorAll("[data-merge]").forEach(b=> b.onclick = ()=>{
+    const [r,l] = b.dataset.merge.split(":").map(Number);
+    doMerge(r,l);
+  });
+}
+
+/* -------------------------------- input ---------------------------------- */
+addEventListener("keydown", e=>{
+  keys[e.key.toLowerCase()] = true;
+  if(e.key.toLowerCase()==="e"){
+    if(dist(player.x,player.z, CFG.PedX*SCALE, CFG.PedZ*SCALE) < 70) buyEgg();
+  }
+  if(e.key==="Escape") closeModal();
+});
+addEventListener("keyup", e=>{ keys[e.key.toLowerCase()] = false; });
+
+const cv = $("game");
+let cam = { x:0, z:0 };
+function pointerWorld(e){
+  const rect = cv.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) - rect.width/2 + cam.x;
+  const sy = (e.clientY - rect.top) - rect.height/2 + cam.z;
+  return { x: sx, z: sy };
+}
+cv.addEventListener("pointerdown", e=>{
+  moveTarget = pointerWorld(e);
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", e=>{
+  if(e.buttons) moveTarget = pointerWorld(e);
+});
+
+/* -------------------------------- update --------------------------------- */
+function update(dt){
+  // --- player movement ---
+  let dx = 0, dz = 0;
+  if(keys["w"]||keys["arrowup"])    dz -= 1;
+  if(keys["s"]||keys["arrowdown"])  dz += 1;
+  if(keys["a"]||keys["arrowleft"])  dx -= 1;
+  if(keys["d"]||keys["arrowright"]) dx += 1;
+  const speed = 170;
+  if(dx||dz){
+    moveTarget = null;
+    const m = Math.hypot(dx,dz); dx/=m; dz/=m;
+    player.x += dx*speed*dt; player.z += dz*speed*dt;
+    player.dir = Math.atan2(dz,dx); player.moving = true;
+  } else if(moveTarget){
+    const d = dist(player.x,player.z, moveTarget.x, moveTarget.z);
+    if(d < 4){ moveTarget = null; player.moving = false; }
+    else{
+      const nx = (moveTarget.x-player.x)/d, nz = (moveTarget.z-player.z)/d;
+      player.x += nx*speed*dt; player.z += nz*speed*dt;
+      player.dir = Math.atan2(nz,nx); player.moving = true;
+    }
+  } else player.moving = false;
+
+  // keep on the island
+  const dc = Math.hypot(player.x, player.z);
+  const maxR = ISLAND_R - 14;
+  if(dc > maxR){ player.x = player.x/dc*maxR; player.z = player.z/dc*maxR; }
+
+  // --- unit drops ---
+  dropTimer += dt;
+  if(dropTimer >= CFG.DropInterval){
+    dropTimer = 0;
+    if(orbs.length < CFG.MaxOrbs){
+      for(let i=0;i<state.units.length;i++){
+        const u = state.units[i];
+        if(Math.random() < 0.65){
+          const p = unitScreenPos(i);
+          orbs.push({
+            x: p.x + (Math.random()-0.5)*14, z: p.z + (Math.random()-0.5)*14,
+            base: unitValue(u), rarity: u.rarity, ttl: CFG.OrbLifetime,
+            bob: Math.random()*Math.PI*2,
+          });
+          if(orbs.length >= CFG.MaxOrbs) break;
+        }
+      }
+    }
+  }
+
+  // --- orb lifetime + pickup ---
+  const auto = !!state.owns.AutoCollect;
+  for(let i=orbs.length-1;i>=0;i--){
+    const o = orbs[i];
+    o.ttl -= dt; o.bob += dt*3;
+    if(o.ttl <= 0){ orbs.splice(i,1); continue; }
+    if(dist(player.x,player.z,o.x,o.z) < player.r + 9){
+      const val = Math.floor(o.base * totalMult());
+      if(auto){
+        state.coins += val;
+        addFloat(o.x,o.z,"+"+fmt(val),"#ffce4a");
+      } else {
+        state.carry += val;
+        addFloat(o.x,o.z,"+"+fmt(val),"#5ee1a0");
+      }
+      orbs.splice(i,1);
+    }
+  }
+
+  // --- sell ring ---
+  const inRing = dist(player.x,player.z,0,0) <= RING_R;
+  if(inRing && !wasInRing) bankedThisVisit = 0;
+  wasInRing = inRing;
+  if(inRing && state.carry > 0){
+    const room = CFG.BankPerVisit - bankedThisVisit;
+    const amt = Math.min(state.carry, Math.max(0, room));
+    if(amt > 0){
+      state.coins += amt;
+      state.carry -= amt;
+      bankedThisVisit += amt;
+      addFloat(0, -RING_R*0.5, "+"+fmt(amt), "#ffce4a");
+      if(bankedThisVisit >= CFG.BankPerVisit && state.carry > 0)
+        toast("Ring visit cap reached ("+fmt(CFG.BankPerVisit)+") — step out and back in","info");
+    }
+  }
+
+  // --- floats ---
+  for(let i=floats.length-1;i>=0;i--){
+    const f = floats[i]; f.t += dt; f.z -= 22*dt;
+    if(f.t > 1.1) floats.splice(i,1);
+  }
+
+  // --- hint ---
+  const nearPed = dist(player.x,player.z, CFG.PedX*SCALE, CFG.PedZ*SCALE) < 70;
+  $("hint").classList.toggle("on", nearPed);
+
+  // --- camera ---
+  cam.x += (player.x - cam.x) * Math.min(1, dt*6);
+  cam.z += (player.z - cam.z) * Math.min(1, dt*6);
+
+  // --- HUD throttle ---
+  hudTimer += dt;
+  if(hudTimer > 0.12){ hudTimer = 0; refreshHUD(); }
+}
+
+function addFloat(x,z,txt,color){ floats.push({x,z,txt,color,t:0}); }
+
+/* -------------------------------- render --------------------------------- */
+const canvas = cv, ctx = canvas.getContext("2d");
+let W=0, H=0, DPR=1;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio||1);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  canvas.style.width = W+"px"; canvas.style.height = H+"px";
+}
+addEventListener("resize", resize); resize();
+
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  // sky
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#0d1430"); g.addColorStop(1,"#070b18");
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  ctx.save();
+  ctx.translate(W/2 - cam.x, H/2 - cam.z);
+
+  // island shadow + body
+  ctx.fillStyle = "rgba(0,0,0,.45)";
+  ctx.beginPath(); ctx.ellipse(6, 14, ISLAND_R+16, ISLAND_R+10, 0,0,Math.PI*2); ctx.fill();
+
+  const ig = ctx.createRadialGradient(-ISLAND_R*0.35,-ISLAND_R*0.4,20, 0,0, ISLAND_R);
+  ig.addColorStop(0,"#4fbf6a"); ig.addColorStop(0.62,"#3da357"); ig.addColorStop(1,"#2c7f42");
+  ctx.fillStyle = ig;
+  ctx.beginPath(); ctx.arc(0,0,ISLAND_R,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle = "#256b39"; ctx.lineWidth = 6; ctx.stroke();
+
+  // dirt path ring
+  ctx.strokeStyle = "rgba(140,110,70,.5)"; ctx.lineWidth = 46;
+  ctx.beginPath(); ctx.arc(0,0, (CFG.PlotRadius*SCALE)-0, 0, Math.PI*2); ctx.stroke();
+
+  // sell ring (glowing)
+  const pulse = 0.55 + Math.sin(performance.now()/420)*0.18;
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,206,74,"+(0.28*pulse+0.15)+")";
+  ctx.lineWidth = 26; ctx.beginPath(); ctx.arc(0,0,RING_R,0,Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = "#ffce4a"; ctx.lineWidth = 4;
+  ctx.shadowColor = "#ffce4a"; ctx.shadowBlur = 26;
+  ctx.beginPath(); ctx.arc(0,0,RING_R,0,Math.PI*2); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,206,74,.07)";
+  ctx.beginPath(); ctx.arc(0,0,RING_R-4,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = "rgba(255,206,74,.85)";
+  ctx.font = "800 13px -apple-system,Segoe UI,Roboto"; ctx.textAlign="center";
+  ctx.fillText("SELL", 0, 5);
+
+  // plots
+  for(const p of plots){
+    ctx.save(); ctx.translate(p.x, p.z); ctx.rotate(p.a + Math.PI/2);
+    const s = CFG.PadSize*SCALE;
+    ctx.fillStyle = "rgba(0,0,0,.28)"; roundRect(-s/2+4, -s/2+7, s, s, 12); ctx.fill();
+    const pg = ctx.createLinearGradient(0,-s/2,0,s/2);
+    pg.addColorStop(0,"#9a7b52"); pg.addColorStop(1,"#7d6242");
+    ctx.fillStyle = pg; roundRect(-s/2,-s/2,s,s,12); ctx.fill();
+    ctx.strokeStyle = "#63492f"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  }
+
+  // egg pedestal
+  ctx.save(); ctx.translate(CFG.PedX*SCALE, CFG.PedZ*SCALE);
+  ctx.fillStyle = "rgba(0,0,0,.3)";
+  ctx.beginPath(); ctx.ellipse(0,16,34,14,0,0,Math.PI*2); ctx.fill();
+  const st = ctx.createLinearGradient(0,-30,0,20);
+  st.addColorStop(0,"#e9edf7"); st.addColorStop(1,"#a8b2cc");
+  ctx.fillStyle = st; roundRect(-24,-16,48,36,7); ctx.fill();
+  ctx.strokeStyle="#7d879f"; ctx.lineWidth=2.5; ctx.stroke();
+  // egg on top
+  const bob = Math.sin(performance.now()/500)*3;
+  ctx.fillStyle = "#ffe6a6";
+  ctx.beginPath(); ctx.ellipse(0,-30+bob,15,19,0,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle="#e0b45a"; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle = "#2a1e00"; ctx.font="800 12px -apple-system,Segoe UI"; ctx.textAlign="center";
+  ctx.fillText(fmt(eggCost()), 0, 36);
+  ctx.restore();
+
+  // orbs
+  for(const o of orbs){
+    const r = RARITIES[o.rarity-1];
+    const y = o.z + Math.sin(o.bob)*3;
+    const lifeAlpha = o.ttl < 5 ? (0.35 + Math.abs(Math.sin(o.ttl*6))*0.65) : 1;
+    ctx.save(); ctx.globalAlpha = lifeAlpha;
+    ctx.fillStyle = "rgba(0,0,0,.3)";
+    ctx.beginPath(); ctx.ellipse(o.x, o.z+7, 8, 4, 0,0,Math.PI*2); ctx.fill();
+    ctx.shadowColor = r.color; ctx.shadowBlur = 16;
+    ctx.fillStyle = r.color;
+    ctx.beginPath(); ctx.arc(o.x, y, 7, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.beginPath(); ctx.arc(o.x-2, y-2, 2.2, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // units
+  for(let i=0;i<state.units.length;i++){
+    const u = state.units[i];
+    const p = unitScreenPos(i);
+    const sk = SKINS[u.skin] || SKINS.none;
+    const rr = RARITIES[u.rarity-1];
+    const bob = Math.sin(performance.now()/600 + i)*1.6;
+    ctx.save(); ctx.translate(p.x, p.z + bob);
+    ctx.fillStyle = "rgba(0,0,0,.3)";
+    ctx.beginPath(); ctx.ellipse(0,11,15,6,0,0,Math.PI*2); ctx.fill();
+    // body
+    if(sk.neon){ ctx.shadowColor = sk.snout; ctx.shadowBlur = 14; }
+    ctx.fillStyle = sk.body;
+    ctx.beginPath(); ctx.ellipse(0,0,16,12,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = rr.color; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.shadowBlur = 0;
+    // ears
+    ctx.fillStyle = sk.ear;
+    ctx.beginPath(); ctx.arc(-8,-9,4,0,Math.PI*2); ctx.arc(8,-9,4,0,Math.PI*2); ctx.fill();
+    // snout
+    ctx.fillStyle = sk.snout;
+    ctx.beginPath(); ctx.ellipse(0,4,8,6,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#1b1b22";
+    ctx.beginPath(); ctx.arc(-2,3,1.6,0,Math.PI*2); ctx.arc(2,3,1.6,0,Math.PI*2); ctx.fill();
+    // rarity star for high tiers
+    if(u.rarity>=4){
+      ctx.fillStyle = rr.color; ctx.font="11px -apple-system"; ctx.textAlign="center";
+      ctx.fillText("★", 0, -17);
+    }
+    // level tag
+    ctx.fillStyle = "rgba(8,12,24,.9)";
+    roundRect(-13,14,26,13,5); ctx.fill();
+    ctx.strokeStyle = rr.color; ctx.lineWidth=1; ctx.stroke();
+    ctx.fillStyle = "#eaf0ff"; ctx.font="800 9px -apple-system,Segoe UI"; ctx.textAlign="center";
+    ctx.fillText("L"+u.level, 0, 23.5);
+    ctx.restore();
+  }
+
+  // player capy
+  ctx.save(); ctx.translate(player.x, player.z);
+  const skin = SKINS[state.equippedSkin] || SKINS.none;
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.beginPath(); ctx.ellipse(0,15,20,8,0,0,Math.PI*2); ctx.fill();
+  const walk = player.moving ? Math.sin(performance.now()/90)*2 : 0;
+  if(skin.neon){ ctx.shadowColor = skin.snout; ctx.shadowBlur = 18; }
+  ctx.fillStyle = skin.body;
+  ctx.beginPath(); ctx.ellipse(0, walk*0.4, 21, 15, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = "#ffce4a"; ctx.lineWidth = 3; ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = skin.ear;
+  ctx.beginPath(); ctx.arc(-10,-12,5,0,Math.PI*2); ctx.arc(10,-12,5,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = skin.snout;
+  ctx.beginPath(); ctx.ellipse(0,6,10,7,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = "#17171d";
+  ctx.beginPath(); ctx.arc(-3,5,2,0,Math.PI*2); ctx.arc(3,5,2,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = "#ffce4a"; ctx.font="800 11px -apple-system,Segoe UI"; ctx.textAlign="center";
+  ctx.fillText("YOU", 0, -25);
+  ctx.restore();
+
+  // floating numbers
+  ctx.textAlign = "center";
+  for(const f of floats){
+    const a = 1 - f.t/1.1;
+    ctx.globalAlpha = Math.max(0,a);
+    ctx.fillStyle = f.color;
+    ctx.font = "900 15px -apple-system,Segoe UI";
+    ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 5;
+    ctx.fillText(f.txt, f.x, f.z);
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+
+  // vignette
+  const vg = ctx.createRadialGradient(W/2,H/2, Math.min(W,H)*0.35, W/2,H/2, Math.max(W,H)*0.75);
+  vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,.55)");
+  ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+
+  // controls hint
+  ctx.fillStyle = "rgba(234,240,255,.5)";
+  ctx.font = "700 12px -apple-system,Segoe UI"; ctx.textAlign = "left";
+  ctx.fillText("WASD / arrows or click to move · E to buy egg", 16, H-70);
+}
+
+/* --------------------------------- loop ---------------------------------- */
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+load();
+refreshHUD(); renderStrip();
+cam.x = player.x; cam.z = player.z;
+setInterval(save, 10000);
+addEventListener("beforeunload", save);
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) save(); });
+requestAnimationFrame(frame);
+
+setTimeout(()=>toast("Welcome to Cappy Crew! Buy an egg, then walk your drops into the SELL ring.","info"), 700);
+</script>
+</body>
+</html>
